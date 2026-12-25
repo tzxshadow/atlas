@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Universo 67 · atlas</title>
+<style>
+  :root { --acento: #9fc4f0; --fondo: #02030a; --ptxt: #b4c0d2; --pmut: #8fa6c4; --ptit: #ffffff; --plead: #e6ecf6; --pborde: rgba(255,255,255,.12);
+    --pbg: rgba(2,3,10,.88); --btnbg: rgba(4,8,16,.55); --btntxt: #b9c8de; --ui: "Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; --tit: var(--ui); }
+  html, body { margin: 0; height: 100%; background: var(--fondo); overflow: hidden; color: var(--ptxt); font-family: var(--ui); -webkit-font-smoothing: antialiased; }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #pista { position: fixed; left: 50%; bottom: max(18px, 3.2vh); transform: translateX(-50%); font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--pmut); opacity: 0; transition: opacity 1.4s; pointer-events: none; white-space: nowrap; font-family: var(--tit); }
+  #pista.on { opacity: .8; }
+  #volver { position: fixed; top: max(14px, 2.4vh); left: max(14px, 2vw); padding: 10px 16px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--btntxt); border: 1px solid var(--pborde); border-radius: 999px; background: var(--btnbg); backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity .6s, border-color .2s; z-index: 5; font-family: var(--tit); }
+  #volver.on { opacity: 1; pointer-events: auto; }
+  #volver:hover { border-color: var(--acento); }
+  #panel { position: fixed; z-index: 4; box-sizing: border-box; opacity: 0; pointer-events: none; transform: translateY(14px);
+    transition: opacity .9s ease .3s, transform .9s ease .3s; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--pmut) transparent; }
+  #panel.on { opacity: 1; pointer-events: auto; transform: none; }
+  @media (min-aspect-ratio: 1/1) { #panel { right: max(28px, 4.5vw); top: 50%; width: min(460px, 38vw); max-height: 84vh; padding: 6px 4px 6px 30px; translate: 0 -50%; border-left: 1px solid var(--pborde); } }
+  @media (max-aspect-ratio: 1/1) { #panel { left: 0; right: 0; bottom: 0; top: 46%; padding: 8px 22px 28px; background: linear-gradient(180deg, transparent, var(--pbg) 14%); } }
+  #panel h2 { margin: 0 0 4px; font-family: var(--tit); font-weight: 300; font-size: clamp(26px, 4.2vw, 40px); letter-spacing: .22em; text-transform: uppercase; color: var(--ptit); }
+  #panel .barra { width: 38px; height: 2px; background: var(--acento); margin: 10px 0 16px; }
+  #panel .lead { margin: 0 0 22px; font-size: clamp(16px, 1.6vw, 18px); line-height: 1.65; color: var(--plead); font-weight: 300; }
+  #panel h3 { margin: 22px 0 8px; font-family: var(--tit); font-size: 11px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--acento); }
+  #panel p { margin: 0; font-size: 15px; line-height: 1.8; color: var(--ptxt); }
+  #panel ul { list-style: none; margin: 0; padding: 0; }
+  #panel li { padding: 9px 0; font-size: 14.5px; line-height: 1.5; color: var(--ptxt); border-bottom: 1px solid var(--pborde); }
+  #panel li::before { content: "— "; color: var(--acento); }
+  #nav { display: flex; justify-content: space-between; gap: 12px; margin: 26px 0 6px; font-family: var(--tit); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; }
+  #nav button { padding: 9px 2px; color: var(--pmut); transition: color .2s; }
+  #nav button:hover { color: var(--ptit); }
+  :root { --fondo:#efe5cf; --ptxt:#4a3d2b; --pmut:#7a6a50; --ptit:#2b2113; --plead:#3a2e1f; --pborde:rgba(60,45,30,.28); --pbg:rgba(241,231,208,.95);
+  --btnbg:rgba(241,231,208,.75); --btntxt:#4a3d2b; --ui:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; --tit:var(--ui); }
+#panel h2 { font-weight: 400; font-style: italic; text-transform: none; letter-spacing: .03em; }
+#panel h3, #nav, #volver, #pista { letter-spacing: .16em; }
+#panel p, #panel li { font-size: 16px; }
+#panel .lead { font-style: italic; }
+
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<button id="volver">← volver</button>
+<div id="pista">toca un planeta · arrastra para girar</div>
+<aside id="panel"></aside>
+<script>
+const PLANETAS = [
+  { n: "Sol", dist: 0, r: 28, vel: 0, color: "#FFD700", sol: true, incl: 0.1,
+    desc: "La estrella central de nuestro sistema solar, fuente de energía y vida.",
+    hist: "El Sol se formó hace unos 4.6 mil millones de años a partir de una nube de gas y polvo. Es una estrella de secuencia principal que fusiona hidrógeno en helio en su núcleo.",
+    desc2: "Conocido desde la antigüedad por todas las civilizaciones.",
+    datos: ["Temperatura superficial: 5,778 K", "Radio: 696,340 km", "Tipo: Estrella enana amarilla", "Edad: Aproximadamente 4.6 mil millones de años"] },
+  { n: "Mercurio", dist: 55, r: 3, vel: 0.02, color: "#A5A5A5", incl: 0.03,
+    desc: "El planeta más cercano al Sol, con temperaturas extremas.",
+    hist: "Mercurio es el planeta más pequeño del sistema solar y el más cercano al Sol. Su nombre viene del dios romano del comercio.",
+    desc2: "Conocido desde la antigüedad, observado por primera vez con telescopio por Galileo en 1610.",
+    datos: ["Temperatura: -173°C a 427°C", "Radio: 2,439 km", "Sin atmósfera significativa", "Órbita: 88 días terrestres"] },
+  { n: "Venus", dist: 80, r: 5, vel: 0.015, color: "#E3BB76", incl: 3.1, atm: 0.5,
+    desc: "El planeta más caliente debido a su efecto invernadero extremo.",
+    hist: "Venus es el segundo planeta desde el Sol y el más brillante en el cielo nocturno. Su atmósfera es 90 veces más densa que la de la Tierra.",
+    desc2: "Conocido desde la antigüedad, Galileo observó fases en 1610.",
+    datos: ["Temperatura: 462°C", "Radio: 6,051 km", "Atmósfera densa de CO2", "Día: 243 días terrestres"] },
+  { n: "Tierra", dist: 105, r: 6, vel: 0.01, color: "#2271B3", incl: 0.41, atm: 0.9, luna: true,
+    desc: "Nuestro hogar, el único planeta conocido con vida.",
+    hist: "La Tierra se formó hace 4.54 mil millones de años. Es el quinto planeta más grande y el tercero desde el Sol.",
+    desc2: "Siempre conocido como hogar de la humanidad.",
+    datos: ["Temperatura: -89°C a 58°C", "Radio: 6,371 km", "Único con vida conocida", "Luna: 1 satélite natural"] },
+  { n: "Marte", dist: 130, r: 5, vel: 0.008, color: "#E27B58", incl: 0.44, atm: 0.2,
+    desc: "El planeta rojo, con características similares a la Tierra.",
+    hist: "Marte es el cuarto planeta desde el Sol. Su nombre viene del dios romano de la guerra. Ha sido explorado por múltiples misiones.",
+    desc2: "Conocido desde la antigüedad, telescopio por Galileo en 1610.",
+    datos: ["Temperatura: -87°C a -5°C", "Radio: 3,389 km", "Tiene dos lunas: Fobos y Deimos", "Día: 24.6 horas"] },
+  { n: "Júpiter", dist: 175, r: 16, vel: 0.005, color: "#D39C7E", incl: 0.05,
+    desc: "El gigante gaseoso más grande del sistema solar.",
+    hist: "Júpiter es el quinto planeta desde el Sol y el más grande. Su nombre viene del rey de los dioses romanos.",
+    desc2: "Conocido desde la antigüedad, Galileo observó bandas y zonas en 1610.",
+    datos: ["Temperatura: -108°C", "Radio: 69,911 km", "Tiene 79 lunas conocidas", "Gran Mancha Roja: tormenta gigante"] },
+  { n: "Saturno", dist: 225, r: 14, vel: 0.003, color: "#C5AB6E", incl: 0.47, anillos: true,
+    desc: "Famoso por sus espectaculares anillos de hielo y roca.",
+    hist: "Saturno es el sexto planeta desde el Sol. Su nombre viene del dios romano de la agricultura.",
+    desc2: "Conocido desde la antigüedad, Galileo observó anillos en 1610.",
+    datos: ["Temperatura: -139°C", "Radio: 58,232 km", "Tiene 82 lunas", "Anillos: compuestos de hielo y roca"] },
+  { n: "Urano", dist: 270, r: 10, vel: 0.002, color: "#BBE1E4", incl: 1.7, atm: 0.6,
+    desc: "El planeta que rota de lado, con un eje inclinado.",
+    hist: "Urano es el séptimo planeta desde el Sol. Su nombre viene del dios griego del cielo.",
+    desc2: "Descubierto por William Herschel en 1781.",
+    datos: ["Temperatura: -197°C", "Radio: 25,362 km", "Rota de lado (eje inclinado 98°)", "Tiene 27 lunas conocidas"] },
+  { n: "Neptuno", dist: 310, r: 9, vel: 0.001, color: "#6081FF", incl: 0.5, atm: 0.7,
+    desc: "El planeta más lejano, con vientos supersónicos.",
+    hist: "Neptuno es el octavo y último planeta del sistema solar. Su nombre viene del dios romano del mar.",
+    desc2: "Descubierto por Urbain Le Verrier y John Couch Adams en 1846.",
+    datos: ["Temperatura: -201°C", "Radio: 24,622 km", "Vientos de hasta 2,100 km/h", "Tiene 14 lunas conocidas"] },
+];
+
+// ---------- utilidades ----------
+const TAU = Math.PI * 2;
+const limitar01 = (v) => Math.max(0, Math.min(1, v));
+const salidaCubica = (v) => 1 - Math.pow(1 - limitar01(v), 3);
+const entraSale = (v) => { v = limitar01(v); return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; };
+function salidaRebote(x) { x = limitar01(x); const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hexARgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const rgbAHex = (c) => "#" + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+function mezcla(a, b, f) { const A = hexARgb(a), B = hexARgb(b); return rgbAHex(A.map((v, i) => v + (B[i] - v) * f)); }
+function h3(x, y, z) { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); }
+function vn(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const a = h3(xi, yi, zi), b = h3(xi + 1, yi, zi), c = h3(xi, yi + 1, zi), d = h3(xi + 1, yi + 1, zi);
+  const e = h3(xi, yi, zi + 1), f = h3(xi + 1, yi, zi + 1), g = h3(xi, yi + 1, zi + 1), h = h3(xi + 1, yi + 1, zi + 1);
+  const l1 = a + (b - a) * u, l2 = c + (d - c) * u, l3 = e + (f - e) * u, l4 = g + (h - g) * u;
+  const m1 = l1 + (l2 - l1) * v, m2 = l3 + (l4 - l3) * v;
+  return m1 + (m2 - m1) * w;
+}
+const fbm = (x, y, z) => 0.55 * vn(x, y, z) + 0.28 * vn(2 * x, 2 * y, 2 * z) + 0.17 * vn(4 * x, 4 * y, 4 * z);
+
+// ---------- texturas de los planetas: { b: brillo 0..1, p: índice de color } ----------
+const TEX = {
+  Sol: (x, y, z, lon, tm) => { const g = fbm(x * 3 + tm * 0.08, y * 3, z * 3), c = vn(x * 7 - tm * 0.15, y * 7, z * 7); return { b: 0.5 + 0.45 * g + (c > 0.8 ? 0.2 : 0), p: g > 0.62 ? 2 : g > 0.45 ? 1 : 0 }; },
+  Mercurio: (x, y, z) => { let b = 0.34 + 0.46 * fbm(x * 4, y * 4, z * 4); const c = vn(x * 8, y * 8, z * 8); if (c > 0.8) b *= 0.62; else if (c < 0.12) b *= 1.12; return { b, p: 0 }; },
+  Venus: (x, y, z) => { const w = fbm(x * 2 + fbm(x * 3, y * 3, z * 3) * 1.6, y * 5, z * 2); return { b: 0.45 + 0.5 * w, p: w > 0.55 ? 0 : 1 }; },
+  Tierra: (x, y, z, lon, tm) => {
+    const tierra = fbm(x * 2.3 + 3, y * 2.3, z * 2.3), nube = fbm(x * 3.4 + tm * 0.04, y * 5, z * 3.4);
+    if (Math.abs(y) > 0.87 - 0.1 * fbm(x * 4, y * 4, z * 4)) return { b: 0.8, p: 2 };
+    if (nube > 0.68) return { b: 0.55 + 0.3 * (nube - 0.68) * 2.5, p: 2 };
+    if (tierra > 0.54) return { b: 0.38 + 0.55 * tierra, p: tierra > 0.68 ? 3 : 1 };
+    return { b: 0.34 + 0.34 * fbm(x * 5, y * 5, z * 5), p: 0 };
+  },
+  Marte: (x, y, z) => { if (Math.abs(y) > 0.9) return { b: 0.8, p: 2 }; const f = fbm(x * 3, y * 3, z * 3), o = fbm(x * 1.4 + 9, y * 1.4, z * 1.4); return { b: 0.4 + 0.5 * f, p: o > 0.6 ? 1 : 0 }; },
+  "Júpiter": (x, y, z, lon) => {
+    const w = fbm(x * 2, y * 3, z * 2), s = Math.sin(y * 13 + w * 2.2);
+    let p = s > 0.35 ? 0 : s > -0.3 ? 1 : 2, b = 0.5 + 0.28 * s + 0.2 * w;
+    let dl = lon - 1.0; dl = Math.atan2(Math.sin(dl), Math.cos(dl));
+    const ex = dl / 0.5, ey = (y + 0.32) / 0.13;
+    if (ex * ex + ey * ey < 1) { p = 3; b = 0.62 + 0.25 * (1 - (ex * ex + ey * ey)); }
+    return { b, p };
+  },
+  Saturno: (x, y, z) => { const w = fbm(x * 1.5, y * 3, z * 1.5), s = Math.sin(y * 17 + w * 1.6); return { b: 0.52 + 0.25 * s + 0.15 * w, p: s > 0.2 ? 0 : s > -0.4 ? 1 : 2 }; },
+  Urano: (x, y, z) => ({ b: 0.58 + 0.14 * Math.sin(y * 9) + 0.2 * fbm(x * 2, y * 3, z * 2), p: 0 }),
+  Neptuno: (x, y, z, lon) => {
+    const w = fbm(x * 2, y * 4, z * 2), st = fbm(x * 4, y * 13, z * 4);
+    let p = 0, b = 0.4 + 0.32 * w;
+    if (st > 0.7) { p = 1; b = 0.72; }
+    let dl = lon - 0.5; dl = Math.atan2(Math.sin(dl), Math.cos(dl));
+    if ((dl / 0.4) ** 2 + ((y - 0.2) / 0.12) ** 2 < 1) { p = 2; b = 0.34; }
+    return { b, p };
+  },
+  Luna: (x, y, z) => { let b = 0.4 + 0.4 * fbm(x * 5, y * 5, z * 5); if (vn(x * 9, y * 9, z * 9) > 0.8) b *= 0.65; return { b, p: 0 }; },
+};
+// colores base de cada índice de textura (cada diseño puede cambiarlos)
+const BASES = {
+  Sol: ["#FF9B21", "#FFD23A", "#FFF2B0"], Mercurio: ["#A5A5A5", "#6c6c70"], Venus: ["#E3BB76", "#c88f4a"],
+  Tierra: ["#2271B3", "#4c9a5a", "#e8f0f6", "#9a8458"], Marte: ["#E27B58", "#8a3f2a", "#f0e6e2"],
+  "Júpiter": ["#EBD3B4", "#C98B5E", "#8a5a3e", "#C4472F"], Saturno: ["#E2CD93", "#B09A62", "#8c7a4e"],
+  Urano: ["#BBE1E4", "#8cc4cc"], Neptuno: ["#6081FF", "#a8c0ff", "#2a3f9a"], Luna: ["#9a9aa2", "#6a6a72"],
+};
+const S_ = { nz: 0, b: 0, p: 0 };
+// muestrea la esfera en (dx,dy) dentro del disco unitario; devuelve null si cae fuera
+function muestra(n, dx, dy, spin, tilt, tm) {
+  const d2 = dx * dx + dy * dy; if (d2 > 1) return null;
+  const nz = Math.sqrt(1 - d2), ct = Math.cos(tilt), st = Math.sin(tilt), sp = Math.cos(spin), ss = Math.sin(spin);
+  const px = dx * ct + dy * st, py = -dx * st + dy * ct;
+  const xr = px * sp + nz * ss, zr = -px * ss + nz * sp;
+  const t = TEX[n](xr, py, zr, Math.atan2(xr, zr), tm);
+  S_.nz = nz; S_.b = t.b; S_.p = t.p; return S_;
+}
+
+// ---------- pantalla ----------
+const lienzo = document.getElementById("lienzo");
+const ctx = lienzo.getContext("2d");
+let W, H, dpr, estrellasPx = [], digitosPx = [];
+function configurar() {
+  W = Math.max(280, window.innerWidth); H = Math.max(280, window.innerHeight);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (W * H * dpr * dpr > 6e6) dpr = Math.sqrt(6e6 / (W * H));
+  lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr);
+  lienzo.style.width = W + "px"; lienzo.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const G = mulberry32(2026);
+  estrellasPx = []; const nE = Math.round(Math.max(70, Math.min(260, W * H / 5200)));
+  for (let n = 0; n < nE; n++) estrellasPx.push({ x: G() * W, y: G() * H, fase: G() * TAU, m: G(), c: G() });
+  digitosPx = []; for (let n = 0; n < 12; n++) digitosPx.push({ x: G() * W, y: G() * H, d: G() < 0.5 ? "6" : "7", fase: G() * TAU });
+  asteroidesDef = []; for (let n = 0; n < 120; n++) asteroidesDef.push({ a: G() * TAU, d: 143 + G() * 18, v: 0.0045 + G() * 0.002 });
+  if (typeof RENDER !== "undefined" && RENDER.init) RENDER.init();
+}
+let asteroidesDef = [];
+
+// ---------- estado ----------
+const APARICION = 1.0;             // 1 = lento y elegante; sube para acelerar
+const tl = (s) => s / 0.55 * 0.55; // (reservado)
+let rotX = 0, incl = 0.4, vista = "sistema", k = 0, sel = 3, hover = -1;
+let spin = 0, tiltDet = 0, popT = 0, arrastre = null, T0 = performance.now(), previo = T0;
+const angulos = PLANETAS.map((p, i) => i * 1.9 + 0.6);
+const panel = document.getElementById("panel"), btnVolver = document.getElementById("volver"), pista = document.getElementById("pista");
+const inclinacionBase = () => Math.max(0.34, Math.min(0.9, H / W * 0.62));
+function geometria() { return { Rmax: Math.min(W * 0.46, (H * 0.40) / incl), incl, cx: W / 2, cy: H / 2 }; }
+function radioVisual(P, G) { const mn = Math.min(W, H) * 0.017; return P.sol ? G.Rmax * 0.095 : Math.max(mn, G.Rmax * (0.014 + 0.0042 * P.r)); }
+function posicion(i, G) {
+  const P = PLANETAS[i];
+  if (P.sol) return { x: G.cx, y: G.cy, z: 0, rx: 0 };
+  const rx = G.Rmax * (0.17 + 0.83 * (P.dist - 55) / 255), a = angulos[i] + rotX;
+  return { x: G.cx + Math.cos(a) * rx, y: G.cy + Math.sin(a) * rx * G.incl, z: Math.sin(a), rx };
+}
+function layoutDetalle(P) {
+  const vert = W <= H; let R, px, py;
+  if (!vert) { px = W * 0.28; py = H * 0.5; R = Math.min(W * 0.2, H * 0.34); } else { px = W / 2; py = H * 0.235; R = Math.min(W * 0.3, H * 0.16); }
+  if (P.anillos) R *= vert ? 0.6 : 0.58;
+  if (P.sol) R *= 0.78;
+  return { px, py, R };
+}
+
+// ---------- interacción ----------
+function planetaEn(x, y) {
+  const G = geometria(); let mejor = -1, md = 1e9;
+  for (let i = 0; i < PLANETAS.length; i++) {
+    const p = posicion(i, G), r = radioVisual(PLANETAS[i], G) * (PLANETAS[i].anillos ? 1.6 : 1) + 14, d = Math.hypot(x - p.x, y - p.y);
+    if (d < r && d < md) { md = d; mejor = i; }
+  }
+  return mejor;
+}
+const acentoDe = (P) => (typeof RENDER !== "undefined" && RENDER.acento) ? RENDER.acento(P) : (P.sol ? "#ffd24a" : mezcla(P.color, "#ffffff", 0.25));
+function abrir(i) { sel = i; vista = "detalle"; spin = 0; tiltDet = PLANETAS[i].incl; popT = 0; llenarPanel(i); panel.classList.add("on"); btnVolver.classList.add("on"); pista.classList.remove("on"); panel.scrollTop = 0; }
+function cerrar() { vista = "sistema"; panel.classList.remove("on"); btnVolver.classList.remove("on"); }
+function cambiar(d) {
+  const n = (sel + d + PLANETAS.length) % PLANETAS.length; sel = n; spin = 0; tiltDet = PLANETAS[n].incl; popT = 0;
+  panel.classList.remove("on");
+  setTimeout(() => { llenarPanel(n); panel.scrollTop = 0; if (vista === "detalle") panel.classList.add("on"); }, 260);
+}
+function llenarPanel(i) {
+  const P = PLANETAS[i], pa = PLANETAS[(i - 1 + PLANETAS.length) % PLANETAS.length], pn = PLANETAS[(i + 1) % PLANETAS.length];
+  document.documentElement.style.setProperty("--acento", acentoDe(P));
+  panel.innerHTML = `<h2>${P.n}</h2><div class="barra"></div><p class="lead">${P.desc}</p>
+    <h3>Historia</h3><p>${P.hist}</p><h3>Descubrimiento</h3><p>${P.desc2}</p>
+    <h3>Datos</h3><ul>${P.datos.map((d) => `<li>${d}</li>`).join("")}</ul>
+    <div id="nav"><button id="ant">‹ ${pa.n}</button><button id="sig">${pn.n} ›</button></div>`;
+  document.getElementById("ant").onclick = () => cambiar(-1); document.getElementById("sig").onclick = () => cambiar(1);
+}
+btnVolver.addEventListener("click", cerrar);
+lienzo.addEventListener("pointerdown", (e) => { arrastre = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), mov: 0 }; try { lienzo.setPointerCapture(e.pointerId); } catch (_) {} lienzo.style.cursor = "grabbing"; });
+lienzo.addEventListener("pointermove", (e) => {
+  if (arrastre) {
+    const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y; arrastre.x = e.clientX; arrastre.y = e.clientY; arrastre.mov += Math.abs(dx) + Math.abs(dy);
+    if (vista === "sistema") { rotX += dx * 0.006; incl = Math.max(0.24, Math.min(0.92, incl + dy * 0.0025)); }
+    else { spin += dx * 0.012; tiltDet = Math.max(-1.9, Math.min(1.9, tiltDet + dy * 0.004)); }
+  } else if (vista === "sistema" && e.pointerType === "mouse") { hover = planetaEn(e.clientX, e.clientY); lienzo.style.cursor = hover >= 0 ? "pointer" : "grab"; }
+});
+lienzo.addEventListener("pointerup", () => {
+  if (arrastre && arrastre.mov < 8 && performance.now() - arrastre.t0 < 600 && vista === "sistema") { const i = planetaEn(arrastre.x0, arrastre.y0); if (i >= 0 && (performance.now() - T0) / 1000 > 2.5) abrir(i); }
+  arrastre = null; lienzo.style.cursor = "grab";
+});
+lienzo.addEventListener("pointercancel", () => { arrastre = null; });
+window.addEventListener("keydown", (e) => {
+  const kk = e.key.toLowerCase(), s = 0.06;
+  if (kk === "escape" && vista === "detalle") cerrar();
+  else if (vista === "detalle") { if (kk === "arrowleft") cambiar(-1); else if (kk === "arrowright") cambiar(1); else if (kk === "a") spin -= s * 2; else if (kk === "d") spin += s * 2; else if (kk === "w") tiltDet -= s; else if (kk === "s") tiltDet += s; }
+  else { if (kk === "a") rotX -= s; else if (kk === "d") rotX += s; else if (kk === "w") incl = Math.max(0.24, incl - 0.03); else if (kk === "s") incl = Math.min(0.92, incl + 0.03); }
+});
+let pend = false;
+const alCambiar = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; configurar(); }); };
+window.addEventListener("resize", alCambiar); window.addEventListener("orientationchange", alCambiar);
+
+// ======================= DISEÑO (dibujo) =======================
+const RENDER = (() => {
+  // DISEÑO 2 · ATLAS — papel crema, tinta sepia, acuarela y rayado a mano, como un atlas antiguo (el más claro)
+  let paper, bmp, bctx, bw = 0;
+  const TINTA = "#3a2e1f", AC = { Sol: "#d98a1a", Mercurio: "#7a746e", Venus: "#b98a3a", Tierra: "#2f6f9a", Marte: "#b8553a", "Júpiter": "#a9703f", Saturno: "#9a8040", Urano: "#3f8f9a", Neptuno: "#3f58b8" };
+  const BA = { // colores de acuarela (claros, para que al "multiplicar" sobre el papel sigan vivos)
+    Sol: ["#ffb02e", "#ffd25a", "#fff0a8"], Mercurio: ["#c9c3ba", "#9d968d"], Venus: ["#f1cf94", "#dba868"],
+    Tierra: ["#6fb0d8", "#8cc07a", "#fbfbf6", "#d8c08a"], Marte: ["#ee9a72", "#b8664c", "#fbf1ea"], "Júpiter": ["#f6e2c4", "#e2aa72", "#b47a52", "#dd6a4c"],
+    Saturno: ["#f3e2a8", "#dcc27c", "#b89c60"], Urano: ["#b5e7ea", "#8fd0d6"], Neptuno: ["#7d9bff", "#c2d4ff", "#4a5cc0"], Luna: ["#cfcfcf", "#a8a8a8"],
+  };
+  const RGB = {}; for (const n in BA) RGB[n] = BA[n].map(hexARgb);
+  function crearPapel() {
+    paper = document.createElement("canvas"); paper.width = Math.round(W); paper.height = Math.round(H);
+    const c = paper.getContext("2d"), im = c.createImageData(paper.width, paper.height), d = im.data, G = mulberry32(7);
+    for (let y = 0; y < paper.height; y++) for (let x = 0; x < paper.width; x++) {
+      const i = (y * paper.width + x) * 4, dx = (x / paper.width - 0.5), dy = (y / paper.height - 0.5), v = 1 - 0.16 * Math.pow(Math.hypot(dx, dy) * 1.5, 2.2);
+      const n = 1 + (G() - 0.5) * 0.05 + (fbm(x * 0.012, y * 0.012, 4) - 0.5) * 0.07, f = v * n;
+      d[i] = 241 * f; d[i + 1] = 231 * f; d[i + 2] = 208 * f; d[i + 3] = 255;
+    }
+    c.putImageData(im, 0, 0);
+    c.strokeStyle = "rgba(120,95,60,0.07)"; for (let n = 0; n < 160; n++) { const x = G() * paper.width, y = G() * paper.height; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (G() - 0.5) * 40, y + (G() - 0.5) * 40); c.stroke(); }
+  }
+  function dibujarCuerpoBmp(n, cx, cy, r, o) {
+    const sc = r > 70 ? 0.5 : 1, S = Math.ceil(r * 2.1 * sc) + 2; if (S > bw) { bmp = document.createElement("canvas"); bmp.width = bmp.height = S; bctx = bmp.getContext("2d"); bw = S; }
+    const im = bctx.createImageData(S, S), d = im.data, R = r * sc, c0 = S / 2, cols = RGB[n], sol = n === "Sol";
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = (x + 0.5 - c0) / R, dy = -(y + 0.5 - c0) / R, d2 = dx * dx + dy * dy; if (d2 > 1) continue;
+      const s = muestra(n, dx, dy, o.spin, o.tilt, o.tm); let v;
+      if (sol) v = s.b; else { const luz = Math.max(0, dx * o.luz[0] + dy * o.luz[1] + s.nz * o.luz[2]); v = 0.14 + s.b * Math.pow(luz, 0.7) * 0.95; }
+      const base = cols[Math.min(cols.length - 1, s.p)], sh = limitar01((v - 0.12) / 0.5), li = limitar01((v - 0.62) / 0.38);
+      let rr = base[0] * (0.50 + 0.50 * sh) + 60 * (1 - sh) * 0.35, gg = base[1] * (0.50 + 0.50 * sh) + 40 * (1 - sh) * 0.3, bb = base[2] * (0.52 + 0.48 * sh) + 80 * (1 - sh) * 0.4;
+      rr += (255 - rr) * li * 0.35; gg += (255 - gg) * li * 0.35; bb += (255 - bb) * li * 0.35;
+      if (!sol && v < 0.34 && ((x + y * 1.0) % 6) < 1.2) { rr *= 0.62; gg *= 0.6; bb *= 0.58; }      // rayado a mano en la sombra
+      const i = (y * S + x) * 4; d[i] = rr; d[i + 1] = gg; d[i + 2] = bb; d[i + 3] = 255;
+    }
+    bctx.putImageData(im, 0, 0);
+    ctx.drawImage(bmp, 0, 0, S, S, cx - S / 2 / sc, cy - S / 2 / sc, S / sc, S / sc);
+    // contorno a lápiz, ligeramente tembloroso
+    ctx.save(); ctx.strokeStyle = TINTA; ctx.lineWidth = Math.max(1.2, r * 0.012);
+    for (let pasada = 0; pasada < 2; pasada++) { ctx.globalAlpha *= pasada ? 0.5 : 0.9; ctx.beginPath(); for (let a = 0; a <= 64; a++) { const an = a / 64 * TAU, rr = r * (1 + 0.006 * Math.sin(an * 5 + pasada * 2) + 0.004 * Math.cos(an * 9)); const x = cx + Math.cos(an) * rr + pasada * 0.8, y = cy + Math.sin(an) * rr + pasada * 0.6; a ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+    ctx.restore();
+  }
+  function anillos(cx, cy, r, tilt, mitad) {   // mitad: 0 = todo, 1 = solo el tramo de enfrente
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-(tilt - 0.35));
+    if (mitad) { ctx.beginPath(); ctx.rect(-r * 3, 0, r * 6, r * 3); ctx.clip(); }
+    const band = (a, b) => { ctx.beginPath(); ctx.ellipse(0, 0, r * b, r * b * 0.3, 0, 0, TAU); ctx.ellipse(0, 0, r * a, r * a * 0.3, 0, 0, TAU, true); };
+    ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "rgba(226,196,128,0.9)"; band(1.32, 1.78); ctx.fill("evenodd"); ctx.fillStyle = "rgba(196,166,104,0.85)"; band(1.88, 2.3); ctx.fill("evenodd");
+    ctx.globalCompositeOperation = "source-over"; ctx.strokeStyle = TINTA; ctx.lineWidth = Math.max(1, r * 0.01);
+    for (const rr of [1.32, 1.78, 1.88, 2.3]) { ctx.beginPath(); ctx.ellipse(0, 0, r * rr, r * rr * 0.3, 0, 0, TAU); ctx.stroke(); }
+    ctx.restore();
+  }
+  return {
+    init() { crearPapel(); },
+    acento: (P) => AC[P.n] || "#6a5a3a",
+    dibujar(E) {
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.drawImage(paper, 0, 0, W, H);
+      const t = E.tr, ek = E.ek;
+      // estrellitas de tinta
+      ctx.strokeStyle = TINTA; ctx.fillStyle = TINTA;
+      for (const s of estrellasPx) {
+        const tw = 0.5 + 0.5 * Math.sin(t * 1.4 + s.fase), a = limitar01(t / 3) * (0.25 + 0.45 * tw) * (1 - ek * 0.6); ctx.globalAlpha = a;
+        if (s.m > 0.9) { ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s.x - 4, s.y); ctx.lineTo(s.x + 4, s.y); ctx.moveTo(s.x, s.y - 4); ctx.lineTo(s.x, s.y + 4); ctx.stroke(); }
+        else { ctx.beginPath(); ctx.arc(s.x, s.y, 0.8 + s.m * 0.8, 0, TAU); ctx.fill(); }
+      }
+      ctx.globalAlpha = 1; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (const d of digitosPx) { const p = limitar01((t - 7) / 3) * (0.4 + 0.3 * Math.sin(t * 1.5 + d.fase)); if (p > 0.05) { ctx.globalAlpha = p * (1 - ek); ctx.font = "italic " + Math.max(16, W * 0.016) + "px Georgia, serif"; ctx.fillStyle = "#a8741e"; ctx.fillText(d.d, d.x, d.y); } }
+      if (E.fugaz) { ctx.globalAlpha = 0.6 * (1 - E.fugaz.vida / 1.1); ctx.strokeStyle = TINTA; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(E.fugaz.x, E.fugaz.y); ctx.lineTo(E.fugaz.x - E.fugaz.vx * 0.12, E.fugaz.y - E.fugaz.vy * 0.12); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      // órbitas punteadas
+      ctx.strokeStyle = TINTA; ctx.lineWidth = 1.1; ctx.setLineDash([2, 6]);
+      for (const o of E.orbitas) { if (o.oculta) continue; ctx.globalAlpha = 0.5 * (1 - ek); ctx.beginPath(); ctx.ellipse(E.G.cx, E.G.cy, o.rx, o.ry, 0, 0, TAU * o.prog); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.globalAlpha = 0.5 * (1 - ek); ctx.fillStyle = TINTA;
+      for (const a of E.aster) ctx.fillRect(a.x, a.y, 1.4, 1.4);
+      // cuerpos
+      for (const c of E.cuerpos) {
+        const al = 1 - c.dn; if (al < 0.03) continue; ctx.globalAlpha = al; const P = c.P, o = { spin: c.spin, tilt: c.tilt, luz: c.luz, tm: E.tr };
+        if (P.sol) {   // rayos grabados
+          ctx.strokeStyle = "#a8620f"; ctx.lineWidth = Math.max(1, c.r * 0.012);
+          for (let q = 0; q < 56; q++) { const a = q / 56 * TAU + E.tr * 0.03, l = c.r * (q % 2 ? 1.28 : 1.5) * (1 + 0.06 * Math.sin(q * 3 + E.tr)); ctx.beginPath(); ctx.moveTo(c.x + Math.cos(a) * c.r * 1.08, c.y + Math.sin(a) * c.r * 1.08); ctx.lineTo(c.x + Math.cos(a) * l, c.y + Math.sin(a) * l); ctx.stroke(); }
+        }
+        if (P.anillos) anillos(c.x, c.y, c.r, c.tilt, 0);
+        if (c.luna && !c.luna.front) { ctx.globalAlpha = al; dibujarCuerpoBmp("Luna", c.luna.x, c.luna.y, c.luna.r, { spin: c.luna.spin, tilt: 0.2, luz: c.luz, tm: E.tr }); }
+        ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = al; dibujarCuerpoBmp(P.n, c.x, c.y, c.r, o); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = al;
+        if (P.anillos) anillos(c.x, c.y, c.r, c.tilt, 1);
+        if (c.luna && c.luna.front) { ctx.globalAlpha = al; dibujarCuerpoBmp("Luna", c.luna.x, c.luna.y, c.luna.r, { spin: c.luna.spin, tilt: 0.2, luz: c.luz, tm: E.tr }); }
+      }
+      ctx.globalAlpha = 1;
+      // nombres, con número romano como en un atlas
+      const rom = ["☉", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"], fs = Math.max(13, Math.min(18, W * 0.014 + 8));
+      for (const l of E.etiquetas) {
+        ctx.globalAlpha = l.a; ctx.fillStyle = l.hover ? "#000" : TINTA; ctx.font = "italic " + fs + "px Georgia, 'Times New Roman', serif"; ctx.fillText(l.P.n, l.x, l.y + 4);
+        ctx.font = (fs * 0.7) + "px Georgia, serif"; ctx.globalAlpha = l.a * 0.7; ctx.fillText(rom[l.i], l.x, l.y + 4 + fs * 0.95);
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+})();
+
+// ===============================================================
+
+configurar(); incl = inclinacionBase();
+let fugaz = null, proxFugaz = 5; const lblPos = [], lblA = [];
+// tiempos de aparición (lentos): el Sol, luego cada órbita y cada planeta uno por uno
+const T_SOL = 0.8, T_ORB = (i) => 3.4 + (i - 1) * 0.6, T_PLA = (i) => 5.0 + (i - 1) * 0.85;
+
+function cuadro(ahoraMs) {
+  const t = (ahoraMs - T0) / 1000 * APARICION, tr = (ahoraMs - T0) / 1000, dt = Math.min(0.05, (ahoraMs - previo) / 1000); previo = ahoraMs;
+  const objK = vista === "detalle" ? 1 : 0;
+  k += (objK - k) * (1 - Math.exp(-5.2 * dt)); if (Math.abs(objK - k) < 0.002) k = objK;
+  const ek = entraSale(k);
+  if (vista === "detalle") { if (!arrastre) spin += dt * 0.32; popT += dt; }
+  for (let i = 1; i < PLANETAS.length; i++) if (!(vista === "detalle" && i === sel)) angulos[i] += PLANETAS[i].vel * dt * 60 * 0.35;
+  for (const a of asteroidesDef) a.a += a.v * dt * 60 * 0.35;
+  if (tr > 11 && vista === "sistema" && !arrastre) pista.classList.add("on");
+
+  const G = geometria(), E = { t, tr, dt, k, ek, vista, sel, hover, W, H, G, cuerpos: [], orbitas: [], aster: [], etiquetas: [], fugaz: null };
+  // órbitas
+  for (let i = 1; i < PLANETAS.length; i++) {
+    const prog = limitar01((tr - T_ORB(i)) / 2.6); if (prog <= 0) continue;
+    const rx = G.Rmax * (0.17 + 0.83 * (PLANETAS[i].dist - 55) / 255);
+    E.orbitas.push({ i, rx, ry: rx * G.incl, prog, oculta: (i === sel && vista === "detalle") });
+  }
+  if (tr > 7) for (const a of asteroidesDef) { const rx = G.Rmax * (0.17 + 0.83 * (a.d - 55) / 255), ang = a.a + rotX; E.aster.push({ x: G.cx + Math.cos(ang) * rx, y: G.cy + Math.sin(ang) * rx * G.incl, z: Math.sin(ang) }); }
+  // cuerpos
+  const orden = PLANETAS.map((p, i) => i).sort((a, b) => posicion(a, G).z - posicion(b, G).z);
+  for (const i of orden) {
+    const P = PLANETAS[i], p = posicion(i, G);
+    const aparece = P.sol ? salidaRebote((tr - T_SOL) / 2.4) : salidaRebote((tr - T_PLA(i)) / 1.4);
+    if (aparece <= 0.02) continue;
+    let x = p.x, y = p.y, r = radioVisual(P, G) * aparece; const esSel = i === sel;
+    const ds = Math.hypot(G.cx - x, G.cy - y) || 1;
+    let luz = P.sol ? [0, 0, 1] : (() => { const l = [(G.cx - x) / ds, -(G.cy - y) / ds, 0.45], m = Math.hypot(l[0], l[1], l[2]); return [l[0] / m, l[1] / m, l[2] / m]; })();
+    let dn = ek, z = P.sol ? 0 : 5 + p.z * 4, spinL = tr * 0.5 + i, tiltL = P.incl;
+    if (esSel && k > 0.001) {
+      const D = layoutDetalle(P);
+      x += (D.px - x) * ek; y += (D.py - y) * ek;
+      r += (D.R * (vista === "detalle" ? salidaRebote(popT / 0.8 + 0.001) : 1) - r) * ek;
+      dn = 0; z = 30; spinL = spin + (1 - ek) * (tr * 0.5 + i); tiltL = P.incl + (tiltDet - P.incl) * ek;
+      const L2 = [-0.38, 0.36, 0.85]; luz = luz.map((v, q) => v + (L2[q] - v) * ek); const m = Math.hypot(luz[0], luz[1], luz[2]); luz = luz.map((v) => v / m);
+    } else if (k > 0.98) continue;
+    if (r < 1.2) continue;
+    const c = { i, P, x, y, r, spin: spinL, tilt: tiltL, luz, dn, z, aparece, esSel, luna: null, ek: esSel ? ek : 0 };
+    if (P.luna && aparece > 0.5 && r > 9) {
+      const det = esSel && k > 0.5, a = tr * 0.9 + 1, lr = r * (det ? 0.2 : 0.27), dd = r * (det ? 1.12 : 1.9);
+      c.luna = { x: x + Math.cos(a) * dd, y: y + Math.sin(a) * dd * 0.28 - r * 0.1, r: lr, front: Math.sin(a) > 0, spin: tr * 0.2 };
+    }
+    E.cuerpos.push(c);
+    lblPos[i] = { x: p.x, y: p.y + r + 14, r };
+  }
+  // etiquetas: sin solaparse entre sí ni encima del Sol (aparecen y se van suavemente)
+  { const base = [0, 3, 5, 6, 7, 8, 4, 2, 1], ord = hover >= 0 ? [hover].concat(base.filter((x) => x !== hover)) : base, ocup = [], sc = E.cuerpos.find((c) => c.i === 0);
+    for (const i of ord) {
+      const P = PLANETAS[i], L = lblPos[i]; if (!L) continue;
+      const hw = (RENDER.anchoEt ? RENDER.anchoEt(P.n) : P.n.length * 8 + 14) / 2, l = { i, P, x: RENDER.caja ? L.x : Math.max(hw + 6, Math.min(W - hw - 6, L.x)), y: L.y, r: L.r, a: 0, hover: hover === i };
+      const bx = RENDER.caja ? RENDER.caja(l) : [l.x - hw, l.y - 9, l.x + hw, l.y + 9];
+      let ok = true;
+      if (hover !== i) {
+        for (const o of ocup) if (bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1]) { ok = false; break; }
+        if (ok && i !== 0 && sc) { const nx = Math.max(bx[0], Math.min(sc.x, bx[2])), ny = Math.max(bx[1], Math.min(sc.y, bx[3])); if (Math.hypot(nx - sc.x, ny - sc.y) < sc.r * 1.25) ok = false; }
+      }
+      lblA[i] = Math.max(0, Math.min(1, (lblA[i] || 0) + (ok ? 1 : -1) * dt * 4)); if (ok) ocup.push(bx);
+      l.a = limitar01((tr - (P.sol ? T_SOL + 1.2 : T_PLA(i) + 0.9)) / 1.2) * (1 - ek) * (hover === i ? 1 : 0.75) * lblA[i];
+      if (l.a > 0.03) E.etiquetas.push(l);
+    }
+  }
+  // estrella fugaz
+  proxFugaz -= dt;
+  if (!fugaz && proxFugaz < 0 && tr > 8) { fugaz = { x: Math.random() * W * 0.7 + W * 0.1, y: Math.random() * H * 0.3, vx: 420 + Math.random() * 200, vy: 200 + Math.random() * 100, vida: 0 }; proxFugaz = 7 + Math.random() * 8; }
+  if (fugaz) { fugaz.vida += dt; fugaz.x += fugaz.vx * dt; fugaz.y += fugaz.vy * dt; E.fugaz = fugaz; if (fugaz.vida > 1.1) fugaz = null; }
+  RENDER.dibujar(E);
+  requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
